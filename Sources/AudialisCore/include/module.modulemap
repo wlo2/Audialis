@@ -1,0 +1,4 @@
+module AudialisCore {
+    header "AudialisCore.h"
+    export *
+}

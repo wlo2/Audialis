@@ -1,0 +1,7 @@
+.DS_Store
+.build/
+.cache/
+Audialis.app/
+Audialis.dmg
+*.dmg.zip
+Audialis.zip

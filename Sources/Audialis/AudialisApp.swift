@@ -15,10 +15,11 @@ enum AudialisApp {
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let model = AppModel()
     private var statusItem: NSStatusItem?
     private let popover = NSPopover()
+    private var panelClosedAt: TimeInterval = 0
     private lazy var settings = SettingsWindowController(model: model)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -71,13 +72,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.sizingOptions = .preferredContentSize
         popover.contentViewController = panel
         popover.behavior = .transient
+        popover.delegate = self
+    }
+
+    func popoverWillClose(_ notification: Notification) {
+        panelClosedAt = ProcessInfo.processInfo.systemUptime
     }
 
     @objc private func togglePanel() {
         guard let button = statusItem?.button else { return }
         if popover.isShown {
             popover.performClose(nil)
-        } else {
+        } else if ProcessInfo.processInfo.systemUptime - panelClosedAt > 0.08 {
+            // Clicking the icon also counts as a click outside the panel, and macOS sometimes closes
+            // the panel just before the click gets here. Such a click must not open it again. It
+            // comes within about 25 ms; a deliberate second click takes much longer.
             NSApp.activate(ignoringOtherApps: true)
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             popover.contentViewController?.view.window?.makeKey()

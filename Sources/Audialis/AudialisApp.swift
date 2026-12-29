@@ -88,6 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             // the panel just before the click gets here. Such a click must not open it again. It
             // comes within about 25 ms; a deliberate second click takes much longer.
             NSApp.activate(ignoringOtherApps: true)
+            model.panelWillOpen()
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             popover.contentViewController?.view.window?.makeKey()
         }

@@ -25,6 +25,18 @@ private let safari = AppIdentity(id: "com.apple.Safari", name: "Safari", path: n
     #expect(volumes.gain(for: finder.id) == 0)
 }
 
+@Test func adjustedAppsAreListedFirst() {
+    var volumes = AppVolumes()
+    let zen = AppIdentity(id: "zen", name: "Zen", path: nil)
+    let mail = AppIdentity(id: "mail", name: "Mail", path: nil)
+    for app in [zen, safari, mail, finder] { volumes.played(app) }
+    #expect(volumes.adjusted.isEmpty)
+    volumes.update(zen.id) { $0.volume = 0.6 }
+    volumes.update(safari.id) { $0.muted = true }
+    volumes.update(mail.id) { $0.volume = 0.998 }    // shown as 100%
+    #expect(volumes.listed(first: volumes.adjusted).map(\.name) == ["Safari", "Zen", "Finder", "Mail"])
+}
+
 @Test func helpersStartWithTheQuietestOfTheirApps() {
     var volumes = AppVolumes()
     volumes.played(finder)

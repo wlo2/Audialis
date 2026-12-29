@@ -12,9 +12,14 @@
   Completely free and open source • Inspired by <a href="https://github.com/cvknage/equaliser">Equaliser</a> and <a href="https://github.com/tobi/AudioPriorityBar">AudioPriorityBar</a>
 </p>
 
+<p align="center">
+  <img src="docs/panel.png" alt="The Audialis panel: a volume slider for each app, and output devices in order of priority" width="338">
+</p>
+
 ## Features
 
-- Volume and mute for each app. Apps are added to the list when they play a sound, and their volume is remembered.
+- Volume and mute for each app. Apps are added to the list when they play a sound, and their volume is remembered. Apps you have adjusted or muted come first, and the list is collapsed after five.
+- Right-click an app to reset it to 100% or remove it from the list. A removed app comes back at 100% as soon as it plays a sound.
 - Sound from helper processes counts as the app's own: Quick Look previews belong to Finder, web pages to Safari, and so on.
 - No recording indicator in the menu bar, and no microphone or screen recording permission.
 - Output devices in order of priority: the highest connected one plays. Devices are added when they are first connected.

@@ -7,11 +7,14 @@ final class AppModel {
     private(set) var snapshot = AudioEngine.Snapshot()
     private(set) var isInstalling = false
     var installError: String?
+    var showsAllApps = false
+    /// Apps listed first. Taken when the panel opens, so rows don't jump away while a slider moves.
+    private var appsOnTop: Set<String> = []
 
     @ObservationIgnored private let engine = AudioEngine()
 
     var devices: [LadderDevice] { snapshot.settings.ladder.devices }
-    var apps: [AppVolume] { snapshot.settings.volumes.apps }
+    var apps: [AppVolume] { snapshot.settings.volumes.listed(first: appsOnTop) }
 
     func start() {
         engine.onChange = { [weak self] in self?.snapshot = $0 }
@@ -23,6 +26,11 @@ final class AppModel {
     }
 
     // MARK: Apps
+
+    func panelWillOpen() {
+        showsAllApps = false
+        appsOnTop = snapshot.settings.volumes.adjusted
+    }
 
     /// Shown at once, so the slider doesn't wait for the engine.
     func setVolume(_ volume: Double, of app: AppVolume) {

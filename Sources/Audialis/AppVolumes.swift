@@ -8,6 +8,11 @@ struct AppVolume: Codable, Identifiable, Equatable {
     var volume: Double = 1
     var muted = false
 
+    /// Muted, or set to anything the panel doesn't show as 100%.
+    var isAdjusted: Bool {
+        muted || (volume * 100).rounded() != 100
+    }
+
     var gain: Float {
         muted ? 0 : Self.gain(forSlider: volume)
     }
@@ -26,6 +31,15 @@ struct AppVolumes: Codable, Equatable {
 
     func gain(for appID: String) -> Float {
         apps.first { $0.id == appID }?.gain ?? 1
+    }
+
+    var adjusted: Set<String> {
+        Set(apps.filter(\.isAdjusted).map(\.id))
+    }
+
+    /// The given apps first, then the rest, both by name.
+    func listed(first: Set<String>) -> [AppVolume] {
+        apps.filter { first.contains($0.id) } + apps.filter { !first.contains($0.id) }
     }
 
     /// True when the app is new to the list.

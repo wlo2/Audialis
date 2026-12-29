@@ -33,7 +33,9 @@ struct PanelView: View {
 private struct AppsSection: View {
     let model: AppModel
     private let rowHeight: CGFloat = 30
-    private let visibleRows = 8
+    private let collapsedRows = 5
+    /// The full list scrolls beyond this.
+    private let visibleRows = 10
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -58,17 +60,31 @@ private struct AppsSection: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
             } else {
+                let apps = model.showsAllApps ? model.apps : Array(model.apps.prefix(collapsedRows))
                 ScrollView {
                     VStack(spacing: 0) {
-                        ForEach(model.apps) { app in
+                        ForEach(apps) { app in
                             AppRow(app: app, model: model).frame(height: rowHeight)
                         }
                     }
                 }
                 .scrollBounceBehavior(.basedOnSize)
-                .frame(height: CGFloat(min(model.apps.count, visibleRows)) * rowHeight)
+                .frame(height: CGFloat(min(apps.count, visibleRows)) * rowHeight)
                 .disabled(!model.snapshot.settings.perAppVolume)
                 .opacity(model.snapshot.settings.perAppVolume ? 1 : 0.5)
+                if model.apps.count > collapsedRows {
+                    let title = model.showsAllApps ? "Show fewer apps" : "Show all \(model.apps.count) apps"
+                    Button { model.showsAllApps.toggle() } label: {
+                        Image(systemName: model.showsAllApps ? "chevron.up" : "chevron.down")
+                            .fontWeight(.semibold)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, minHeight: 16)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(title)
+                    .accessibilityLabel(title)
+                }
             }
         }
     }

@@ -39,4 +39,9 @@ typedef struct {
 SimulationResult harness_simulate(double sampleRate, double drift, double offsetFrames, double seconds,
                                   uint32_t clientFrames, uint32_t deviceFrames);
 
+/// Plays `frames` of stereo through a renderer, 512 at a time. Before every buffer, `onBuffer` gets the
+/// renderer and the frame it starts at, and can change the equalizer as the app would.
+void harness_play(double sampleRate, const float *in, float *out, uint32_t frames,
+                  void (^onBuffer)(AudRenderer *renderer, uint32_t frame));
+
 #endif

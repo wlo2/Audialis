@@ -55,6 +55,23 @@ void aud_hints_begin(AudShared *shared);
 void aud_hints_add(AudShared *shared, const char *bundleID, float gain);
 void aud_hints_end(AudShared *shared);
 
+// MARK: Equalizer
+
+#define AUD_EQ_BANDS 10u
+#define AUD_EQ_PEAK 0u
+#define AUD_EQ_LOW_SHELF 1u
+#define AUD_EQ_HIGH_SHELF 2u
+
+typedef struct {
+    uint32_t shape;
+    double frequency;       // Hz
+    double gain;            // dB
+    double q;
+} AudEqBand;
+
+/// How much the band raises or lowers `frequency`, in dB. Exactly what the renderer plays.
+double aud_eq_band_response(const AudEqBand *band, double sampleRate, double frequency);
+
 // MARK: Renderer: plays the driver's mix on a real device
 
 AudRenderer *aud_renderer_create(AudShared *shared);
@@ -65,6 +82,9 @@ OSStatus aud_renderer_start(AudRenderer *renderer, AudioObjectID device, double 
 void aud_renderer_stop(AudRenderer *renderer);
 /// Volume applied in software, for devices without a volume of their own.
 void aud_renderer_set_gain(AudRenderer *renderer, float gain);
+/// Up to AUD_EQ_BANDS filters and a gain in dB, applied to everything this renderer plays. Changes fade
+/// in, so this can be called while a band is being dragged. No bands and 0 dB leave the sound untouched.
+void aud_renderer_set_equalizer(AudRenderer *renderer, double preamp, const AudEqBand *bands, uint32_t count);
 /// Times playback had to jump because it lost the driver's clock.
 uint32_t aud_renderer_resyncs(const AudRenderer *renderer);
 /// Smoothed distance from the intended delay, in frames.

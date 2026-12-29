@@ -221,3 +221,26 @@ SimulationResult harness_simulate(double sampleRate, double drift, double offset
     free(shared);
     return result;
 }
+
+void harness_play(double sampleRate, const float *in, float *out, uint32_t frames,
+                  void (^onBuffer)(AudRenderer *renderer, uint32_t frame)) {
+    enum { kBuffer = 512, kDelay = 1024 };
+    AudShared *shared = calloc(1, sizeof(AudShared));
+    AudRenderer *renderer = aud_renderer_create(shared);
+    double ticks = aud_host_ticks_per_second() / sampleRate, begin = 1e9;
+    onBuffer(renderer, 0);
+    aud_renderer_configure(renderer, sampleRate, kDelay);
+
+    AudClock clock;
+    aud_clock_start(&clock, begin, ticks);
+    aud_clock_publish(&clock, shared);
+    atomic_store(&shared->session, 1);
+    for (uint32_t frame = 0; frame < frames; frame += kBuffer) {
+        uint32_t count = frames - frame < kBuffer ? frames - frame : kBuffer;
+        if (frame > 0) onBuffer(renderer, frame);
+        aud_ring_write(shared, frame, in + frame * 2, count);
+        aud_renderer_render(renderer, begin + ((double)frame + kDelay) * ticks, 1, out + frame * 2, count);
+    }
+    aud_renderer_destroy(renderer);
+    free(shared);
+}

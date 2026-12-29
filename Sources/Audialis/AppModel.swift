@@ -10,6 +10,7 @@ final class AppModel {
     var showsAllApps = false
     /// Apps listed first. Taken when the panel opens, so rows don't jump away while a slider moves.
     private var appsOnTop: Set<String> = []
+    @ObservationIgnored private var changes = 0
 
     @ObservationIgnored private let engine = AudioEngine()
 
@@ -17,12 +18,19 @@ final class AppModel {
     var apps: [AppVolume] { snapshot.settings.volumes.listed(first: appsOnTop) }
 
     func start() {
-        engine.onChange = { [weak self] in self?.snapshot = $0 }
+        engine.onChange = { [weak self] in self?.receive($0) }
         engine.start()
     }
 
     func shutDown() {
         engine.shutDown()
+    }
+
+    /// A snapshot from before the latest change would make a control that is being dragged jump back.
+    private func receive(_ new: AudioEngine.Snapshot) {
+        var new = new
+        if new.change < changes { new.settings = snapshot.settings }
+        snapshot = new
     }
 
     // MARK: Apps
@@ -89,7 +97,19 @@ final class AppModel {
 
     private func change(_ edit: @escaping (inout AudioEngine.Settings) -> Void) {
         edit(&snapshot.settings)
-        engine.change(edit)
+        changes += 1
+        engine.change(number: changes, edit)
+    }
+
+    // MARK: Equalizer
+
+    func equalizer(for device: LadderDevice) -> Equalizer {
+        snapshot.settings.equalizers[Equalizer.key(forDevice: device.uid)] ?? Equalizer()
+    }
+
+    func changeEqualizer(for device: LadderDevice, _ edit: @escaping (inout Equalizer) -> Void) {
+        let key = Equalizer.key(forDevice: device.uid)
+        change { edit(&$0.equalizers[key, default: Equalizer()]) }
     }
 
     // MARK: Driver

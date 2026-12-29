@@ -126,6 +126,13 @@ final class PlaybackBridge {
         aud_renderer_set_gain(renderer, gain)
     }
 
+    /// nil plays the sound as it is.
+    func setEqualizer(_ equalizer: Equalizer?) {
+        let equalizer = equalizer.flatMap { $0.isAudible ? $0 : nil }
+        let bands = equalizer?.activeBands.map(\.core) ?? []
+        aud_renderer_set_equalizer(renderer, equalizer?.effectivePreamp ?? 0, bands, UInt32(bands.count))
+    }
+
     func setGain(_ gain: Float, slot: UInt32) {
         aud_client_set_gain(memory.pointer, slot, gain)
     }

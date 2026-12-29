@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let popover = NSPopover()
     private var panelClosedAt: TimeInterval = 0
     private lazy var settings = SettingsWindowController(model: model)
+    private lazy var equalizer = EqualizerWindowController(model: model)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Two copies would fight over the output device.
@@ -30,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             return
         }
         setUpStatusItem()
+        setUpMenu()
         model.start()
     }
 
@@ -65,14 +67,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             button.action = #selector(togglePanel)
         }
 
-        let panel = NSHostingController(rootView: PanelView(model: model) { [weak self] in
+        let panel = NSHostingController(rootView: PanelView(model: model, openSettings: { [weak self] in
             self?.popover.performClose(nil)
             self?.settings.show()
-        })
+        }, openEqualizer: { [weak self] device in
+            self?.popover.performClose(nil)
+            self?.equalizer.show(device)
+        }))
         panel.sizingOptions = .preferredContentSize
         popover.contentViewController = panel
         popover.behavior = .transient
         popover.delegate = self
+    }
+
+    /// Never visible for a menu bar app, but it is what makes these keys work in its windows.
+    private func setUpMenu() {
+        let menu = NSMenu()
+        func add(_ title: String, _ items: [(String, Selector, String)]) {
+            let submenu = NSMenu(title: title)
+            for (title, action, key) in items { submenu.addItem(withTitle: title, action: action, keyEquivalent: key) }
+            menu.addItem(withTitle: title, action: nil, keyEquivalent: "").submenu = submenu
+        }
+        add("Audialis", [("Quit Audialis", #selector(NSApplication.terminate), "q")])
+        add("Edit", [
+            ("Undo", Selector(("undo:")), "z"), ("Redo", Selector(("redo:")), "Z"),
+            ("Cut", #selector(NSText.cut), "x"), ("Copy", #selector(NSText.copy), "c"),
+            ("Paste", #selector(NSText.paste), "v"), ("Select All", #selector(NSText.selectAll), "a"),
+        ])
+        add("Window", [("Close", #selector(NSWindow.performClose), "w")])
+        NSApp.mainMenu = menu
     }
 
     func popoverWillClose(_ notification: Notification) {

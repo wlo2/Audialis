@@ -5,6 +5,7 @@ import SwiftUI
 struct PanelView: View {
     let model: AppModel
     let openSettings: () -> Void
+    let openEqualizer: (LadderDevice) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -16,7 +17,7 @@ struct PanelView: View {
             }
             AppsSection(model: model)
             Divider()
-            DevicesSection(model: model)
+            DevicesSection(model: model, openEqualizer: openEqualizer)
             Divider()
             HStack {
                 Button("Settings…", action: openSettings)
@@ -163,6 +164,7 @@ struct DriverSetupView: View {
 
 private struct DevicesSection: View {
     let model: AppModel
+    let openEqualizer: (LadderDevice) -> Void
     private let rowHeight: CGFloat = 28
 
     private struct Drag { let uid: String; let distance: CGFloat }
@@ -184,7 +186,7 @@ private struct DevicesSection: View {
             ScrollView {
                 VStack(spacing: 0) {
                     ForEach(Array(model.devices.enumerated()), id: \.element.id) { index, device in
-                        DeviceRow(device: device, rank: index + 1, model: model)
+                        DeviceRow(device: device, rank: index + 1, model: model) { openEqualizer(device) }
                             .frame(height: rowHeight)
                             .background(isDragged(device) ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear),
                                         in: RoundedRectangle(cornerRadius: 6))
@@ -250,11 +252,35 @@ private struct DeviceRow: View {
     let device: LadderDevice
     let rank: Int
     let model: AppModel
+    let openEqualizer: () -> Void
 
     var body: some View {
+        HStack(spacing: 8) {
+            output
+            equalizerButton
+        }
+    }
+
+    private var equalizerButton: some View {
+        let isOn = model.equalizer(for: device).isAudible && model.snapshot.settings.perAppVolume
+        return Button(action: openEqualizer) {
+            Text("EQ")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(isOn ? Color.white : Color.secondary)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(isOn ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.quaternary), in: RoundedRectangle(cornerRadius: 5))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Equalizer for \(device.name)")
+        .accessibilityLabel("Equalizer for \(device.name), \(isOn ? "on" : "off")")
+    }
+
+    private var output: some View {
         let connected = model.isConnected(device)
         let active = model.snapshot.active == device.uid
-        HStack(spacing: 8) {
+        return HStack(spacing: 8) {
             Text("\(rank)")
                 .font(.caption)
                 .monospacedDigit()
@@ -272,7 +298,7 @@ private struct DeviceRow: View {
             if active {
                 Image(systemName: "checkmark").foregroundStyle(Color.accentColor)
             } else if !connected {
-                Text("Not connected").font(.caption).foregroundStyle(.tertiary)
+                Text("Not connected").font(.caption).foregroundStyle(.tertiary).fixedSize()
             }
         }
         .contentShape(Rectangle())

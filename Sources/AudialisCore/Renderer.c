@@ -1,4 +1,4 @@
-#include "AudialisShared.h"
+#include "Equalizer.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -25,6 +25,7 @@ struct AudRenderer {
     int64_t readPosition;
     float gain;
     bool announced;
+    AudEqualizer equalizer;
 
     _Atomic float targetGain;
     _Atomic uint32_t resyncs;
@@ -36,6 +37,7 @@ AudRenderer *aud_renderer_create(AudShared *shared) {
     AudRenderer *renderer = calloc(1, sizeof(AudRenderer));
     renderer->shared = shared;
     atomic_store(&renderer->targetGain, 1);
+    aud_equalizer_init(&renderer->equalizer);
     return renderer;
 }
 
@@ -46,6 +48,10 @@ void aud_renderer_destroy(AudRenderer *renderer) {
 
 void aud_renderer_set_gain(AudRenderer *renderer, float gain) {
     atomic_store(&renderer->targetGain, gain);
+}
+
+void aud_renderer_set_equalizer(AudRenderer *renderer, double preamp, const AudEqBand *bands, uint32_t count) {
+    aud_equalizer_set(&renderer->equalizer, preamp, bands, count);
 }
 
 uint32_t aud_renderer_resyncs(const AudRenderer *renderer) {
@@ -63,6 +69,7 @@ void aud_renderer_configure(AudRenderer *renderer, double sampleRate, double del
     renderer->synced = false;
     renderer->announced = false;
     renderer->gain = atomic_load(&renderer->targetGain);
+    aud_equalizer_configure(&renderer->equalizer, sampleRate);
     atomic_store(&renderer->shared->steeredTicksPerFrame, renderer->measuredTicksPerFrame);
 }
 
@@ -76,6 +83,7 @@ void aud_renderer_render(AudRenderer *renderer, double outputHost, double rateSc
     if (session == 0 || !aud_clock_read(shared, &clock) || fabs(clock.ticksPerFrame / nominal - 1) > 0.02) {
         memset(stereo, 0, frames * 2 * sizeof(float));
         renderer->synced = false;
+        aud_equalizer_silence(&renderer->equalizer);
         return;
     }
 
@@ -120,6 +128,7 @@ void aud_renderer_render(AudRenderer *renderer, double outputHost, double rateSc
     }
     renderer->gain = targetGain;
     renderer->readPosition += frames;
+    aud_equalizer_process(&renderer->equalizer, stereo, frames);
 }
 
 static uint32_t channel_count(const AudioBufferList *list) {

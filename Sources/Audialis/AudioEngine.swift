@@ -14,6 +14,8 @@ final class AudioEngine {
         /// Volume and mute for devices that have none of their own, by UID.
         var softwareVolumes: [String: Float] = [:]
         var softwareMutes: Set<String> = []
+        /// By `Equalizer.key`.
+        var equalizers: [String: Equalizer] = [:]
     }
 
     struct Snapshot: Equatable {
@@ -23,6 +25,8 @@ final class AudioEngine {
         var driver = AudialisDriver.Status.missing
         var isRouting = false
         var problem: String?
+        /// The newest numbered change these settings include.
+        var change = 0
     }
 
     var onChange: ((Snapshot) -> Void)?
@@ -83,13 +87,18 @@ final class AudioEngine {
         }
     }
 
-    func change(_ edit: @escaping (inout Settings) -> Void) {
+    func change(number: Int? = nil, _ edit: @escaping (inout Settings) -> Void) {
         queue.async { [self] in
+            if let number { state.change = number }
             let before = state.settings
             edit(&state.settings)
-            guard state.settings != before else { return }
+            guard state.settings != before else {
+                publish()
+                return
+            }
             save()
             if state.settings.volumes != before.volumes { applyGains() }
+            if state.settings.equalizers != before.equalizers { applyEqualizer() }
             if state.settings.ladder != before.ladder || state.settings.perAppVolume != before.perAppVolume
                 || state.settings.switchesAutomatically != before.switchesAutomatically {
                 resetProblems()
@@ -296,6 +305,7 @@ final class AudioEngine {
         if deviceChanged {
             listenToTarget()
             adoptVolumeOfTarget()
+            applyEqualizer()
         }
         if let plugIn = AudialisDriver.plugIn { AudialisDriver.control(plugIn, newRoute.driverSettings) }
         updatePlayback()
@@ -444,6 +454,11 @@ final class AudioEngine {
         if changed { publish() }
     }
 
+    private func applyEqualizer() {
+        guard let target else { return }
+        bridge?.setEqualizer(state.settings.equalizers[Equalizer.key(forDevice: target.uid)])
+    }
+
     private func applyGains() {
         guard let bridge else { return }
         for (slot, entry) in seen {
@@ -540,5 +555,23 @@ final class AudioEngine {
            virtualDevice.uint32(kAudioDevicePropertyMute, output) != mute {
             virtualDevice.set(kAudioDevicePropertyMute, output, to: mute)
         }
+    }
+}
+
+extension AudioEngine.Settings {
+    /// Settings saved by an older version lack what was added since; everything else must survive.
+    init(from decoder: Decoder) throws {
+        self.init()
+        let saved = try decoder.container(keyedBy: CodingKeys.self)
+        func read<T: Decodable>(_ key: CodingKeys, into value: inout T) throws {
+            value = try saved.decodeIfPresent(T.self, forKey: key) ?? value
+        }
+        try read(.ladder, into: &ladder)
+        try read(.volumes, into: &volumes)
+        try read(.switchesAutomatically, into: &switchesAutomatically)
+        try read(.perAppVolume, into: &perAppVolume)
+        try read(.softwareVolumes, into: &softwareVolumes)
+        try read(.softwareMutes, into: &softwareMutes)
+        try read(.equalizers, into: &equalizers)
     }
 }

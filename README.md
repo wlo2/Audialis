@@ -5,9 +5,7 @@
 <h1 align="center">Audialis</h1>
 
 <p align="center">
-  The first macOS app that combines <b>per-device parametric EQ</b> and <b>output device priority</b> without triggering the <b>privacy dot</b>.
-  <br>
-  A minimal menu bar app, native to Apple Silicon, that also gives <b>each app its own volume</b>.
+  The first native Apple Silicon macOS menu bar app that combines <b>per-device parametric EQ</b> and <b>output device priority</b> without triggering the <b>privacy dot</b>.
 </p>
 
 <p align="center">

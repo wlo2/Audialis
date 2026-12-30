@@ -4,6 +4,7 @@ import SwiftUI
 struct SettingsView: View {
     let model: AppModel
     @State private var launchAtLoginEnabled = LaunchAtLogin.isEnabled
+    @State private var launchAtLoginRefused = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -51,10 +52,22 @@ struct SettingsView: View {
 
             Divider()
 
-            Toggle("Start With macOS", isOn: Binding(
-                get: { launchAtLoginEnabled },
-                set: { launchAtLoginEnabled = LaunchAtLogin.setEnabled($0) }
-            ))
+            VStack(alignment: .leading, spacing: 8) {
+                Toggle("Start With macOS", isOn: Binding(
+                    get: { launchAtLoginEnabled },
+                    set: {
+                        launchAtLoginEnabled = LaunchAtLogin.setEnabled($0)
+                        launchAtLoginRefused = launchAtLoginEnabled != $0
+                    }
+                ))
+                if launchAtLoginRefused {
+                    Text("macOS refused the change. If Audialis is already in Login Items, remove it there and try again.")
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button("Open Login Items…") { SMAppService.openSystemSettingsLoginItems() }
+                }
+            }
 
             Divider()
 
@@ -70,7 +83,10 @@ struct SettingsView: View {
         }
         .padding(20)
         .frame(width: 440, alignment: .topLeading)
-        .onAppear { launchAtLoginEnabled = LaunchAtLogin.isEnabled }
+        .onAppear {
+            launchAtLoginEnabled = LaunchAtLogin.isEnabled
+            launchAtLoginRefused = false
+        }
     }
 
     private var driverStatus: String {

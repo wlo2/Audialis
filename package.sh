@@ -11,7 +11,7 @@ DMG_NAME="${APP_NAME}.dmg"
 ICON_SRC="icon.png"
 ICON_NAME="AppIcon"
 MIN_MACOS="14.4"
-# Audialis needs no privacy permissions, so nothing depends on a stable signature: ad-hoc by default.
+# Audialis needs no privacy permissions, so the signature is ad-hoc by default.
 SIGN_IDENTITY="${SIGN_IDENTITY:--}"
 LAUNCH=1
 
@@ -61,7 +61,13 @@ iconutil -c icns "$ICONSET_DIR" -o "${APP_BUNDLE}/Contents/Resources/${ICON_NAME
 # 6. Sign, inner bundle first
 echo "Signing with '${SIGN_IDENTITY}'..."
 codesign --force --timestamp=none --sign "$SIGN_IDENTITY" "${DRIVER_BUNDLE}"
-codesign --force --timestamp=none --sign "$SIGN_IDENTITY" "${APP_BUNDLE}"
+APP_REQUIREMENT=()
+if [ "$SIGN_IDENTITY" = "-" ]; then
+    # An ad-hoc signature identifies one exact build. macOS remembers that for "Start With macOS" and refuses every
+    # later build, so identify the app by its bundle identifier instead.
+    APP_REQUIREMENT=(-r="designated => identifier \"$(plutil -extract CFBundleIdentifier raw Info.plist)\"")
+fi
+codesign --force --timestamp=none --sign "$SIGN_IDENTITY" "${APP_REQUIREMENT[@]}" "${APP_BUNDLE}"
 
 # 7. Create the DMG
 echo "Creating ${DMG_NAME}..."

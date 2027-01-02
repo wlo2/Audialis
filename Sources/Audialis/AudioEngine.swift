@@ -11,11 +11,13 @@ final class AudioEngine {
         var volumes = AppVolumes()
         var switchesAutomatically = true
         var perAppVolume = true
-        /// Volume and mute for devices that have none of their own, by UID.
+        /// Volume and mute for devices that have none of their own, by `LadderDevice.withoutPort`.
         var softwareVolumes: [String: Float] = [:]
         var softwareMutes: Set<String> = []
         /// By `Equalizer.key`.
         var equalizers: [String: Equalizer] = [:]
+        /// Missing in settings of versions that kept a USB device once for every port.
+        var ignoresPorts = true
     }
 
     struct Snapshot: Equatable {
@@ -497,10 +499,10 @@ final class AudioEngine {
         let output = AudioObject.output
         let volume = hasHardwareVolume(target.object)
             ? target.object.get(Self.hardwareVolume, output, empty: Float(0)) ?? 1
-            : state.settings.softwareVolumes[target.uid] ?? 1
+            : state.settings.softwareVolumes[target.volumeKey] ?? 1
         let muted = hasHardwareMute(target.object)
             ? target.object.uint32(kAudioDevicePropertyMute, output) == 1
-            : state.settings.softwareMutes.contains(target.uid)
+            : state.settings.softwareMutes.contains(target.volumeKey)
         lastVolumeWrite = Date()
         virtualDevice.set(kAudioDevicePropertyVolumeScalar, output, to: volume)
         virtualDevice.set(kAudioDevicePropertyMute, output, to: UInt32(muted ? 1 : 0))
@@ -526,8 +528,8 @@ final class AudioEngine {
                 lastVolumeWrite = Date()
                 target.object.set(Self.hardwareVolume, output, to: volume)
             }
-        } else if state.settings.softwareVolumes[target.uid] != volume {
-            state.settings.softwareVolumes[target.uid] = volume
+        } else if state.settings.softwareVolumes[target.volumeKey] != volume {
+            state.settings.softwareVolumes[target.volumeKey] = volume
             save()
         }
         if hasHardwareMute(target.object) {
@@ -535,8 +537,8 @@ final class AudioEngine {
                 lastVolumeWrite = Date()
                 target.object.set(kAudioDevicePropertyMute, output, to: mute)
             }
-        } else if state.settings.softwareMutes.contains(target.uid) != muted {
-            if muted { state.settings.softwareMutes.insert(target.uid) } else { state.settings.softwareMutes.remove(target.uid) }
+        } else if state.settings.softwareMutes.contains(target.volumeKey) != muted {
+            if muted { state.settings.softwareMutes.insert(target.volumeKey) } else { state.settings.softwareMutes.remove(target.volumeKey) }
             save()
         }
         applySoftwareVolume(volume, muted)
@@ -573,5 +575,11 @@ extension AudioEngine.Settings {
         try read(.softwareVolumes, into: &softwareVolumes)
         try read(.softwareMutes, into: &softwareMutes)
         try read(.equalizers, into: &equalizers)
+        if !saved.contains(.ignoresPorts) {
+            ladder.mergePorts()
+            // Of two volumes for one device, the quieter can't surprise anyone.
+            softwareVolumes = Dictionary(softwareVolumes.map { (LadderDevice.withoutPort($0), $1) }, uniquingKeysWith: min)
+            softwareMutes = Set(softwareMutes.map(LadderDevice.withoutPort))
+        }
     }
 }

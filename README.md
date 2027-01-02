@@ -45,7 +45,7 @@ xattr -dr com.apple.quarantine /Applications/Audialis.app
 
 ## Output priority
 
-- Drag devices to reorder them, or right-click one to move or forget it. Disconnected devices keep their place.
+- Drag devices to reorder them, or right-click one to move or forget it. Disconnected devices keep their place, and a USB device keeps it on any port.
 - New devices start in this order: headphones and Bluetooth, USB and Thunderbolt sound cards, the Mac's speakers, everything else.
 - Click a device to use it now. Choosing one in the macOS Sound menu does the same. It stays until it is disconnected or a higher one connects; **Follow Priority** goes back right away.
 - To only switch by hand, turn off automatic switching in **Settings**.

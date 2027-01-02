@@ -82,6 +82,68 @@ private func ladder(_ devices: LadderDevice...) -> PriorityLadder {
     #expect(all.pick == nil)
 }
 
+// MARK: USB ports
+
+private func usb(_ port: String, product: String = "FIIO KA13", interface: Int = 2) -> LadderDevice {
+    LadderDevice(uid: "AppleUSBAudioEngine:FIIO:\(product):\(port):\(interface)", name: product, kind: .external)
+}
+
+@Test func usbDeviceKeepsItsPlaceOnAnotherPort() {
+    var all = ladder(headphones, usb("100000"), speakers)
+    all.move(from: [1], to: 3)      // below the speakers
+    all.update(connected: [speakers], arrived: [], automatic: true)
+    all.update(connected: [speakers, usb("1100000")], arrived: [usb("1100000").uid], automatic: true)
+    #expect(all.devices == [headphones, speakers, usb("1100000")])
+    #expect(all.choice(connected: ["spk", usb("1100000").uid], automatic: true) == "spk")
+}
+
+@Test func pickFollowsTheDeviceToAnotherPort() {
+    var all = ladder(usb("100000"), speakers)
+    all.choose(usb("100000").uid)
+    all.update(connected: [speakers, usb("1100000")], arrived: [], automatic: false)
+    #expect(all.pick == usb("1100000").uid)
+}
+
+@Test func twoOfTheSameDeviceAreBothListed() {
+    var all = ladder(usb("100000"), usb("1100000"), speakers)
+    #expect(all.devices.count == 3)
+    all.update(connected: [usb("100000"), speakers], arrived: [], automatic: true)
+    all.update(connected: [usb("100000"), usb("3140000"), speakers], arrived: [usb("3140000").uid], automatic: true)
+    #expect(all.devices == [usb("100000"), usb("3140000"), speakers])
+}
+
+@Test func onlyThePortIsIgnored() {
+    let key = LadderDevice.withoutPort(usb("100000").uid)
+    #expect(key == LadderDevice.withoutPort(usb("1100000").uid))
+    #expect(key != LadderDevice.withoutPort(usb("100000", product: "FIIO K7").uid))
+    #expect(key != LadderDevice.withoutPort(usb("100000", interface: 1).uid))      // another output of one device
+    #expect(usb("SN-0042").uid == LadderDevice.withoutPort(usb("SN-0042").uid))    // a serial number, not a port
+    #expect(LadderDevice.withoutPort("2C-BE-EB-CC-06-BD:output") == "2C-BE-EB-CC-06-BD:output")
+}
+
+@Test func settingsThatListADeviceForEveryPortAreMerged() throws {
+    let a = usb("100000").uid, b = usb("1100000").uid
+    let old = """
+    {"ladder":{"devices":[{"uid":"hp","name":"External Headphones","kind":0},{"uid":"\(a)","name":"FIIO KA13","kind":1},
+      {"uid":"\(b)","name":"FIIO KA13","kind":1},{"uid":"spk","name":"MacBook Air Speakers","kind":2}],"pick":"\(b)"},
+     "softwareVolumes":{"\(a)":0.4,"\(b)":0.9,"hdmi":0.7},"softwareMutes":["\(b)"]}
+    """
+    var settings = try JSONDecoder().decode(AudioEngine.Settings.self, from: Data(old.utf8))
+    #expect(settings.ladder.devices == [headphones, usb("100000"), speakers])
+    #expect(settings.ladder.pick == a)
+    let key = LadderDevice.withoutPort(a)
+    #expect(settings.softwareVolumes == [key: 0.4, "hdmi": 0.7] && settings.softwareMutes == [key])
+
+    settings.ladder.update(connected: [usb("1100000"), speakers], arrived: [], automatic: true)
+    #expect(settings.ladder.devices == [headphones, usb("1100000"), speakers])
+    #expect(settings.ladder.pick == b)
+
+    // Two of the same device, both listed by this version, are not merged at the next launch.
+    settings.ladder.update(connected: [usb("100000"), usb("1100000"), speakers], arrived: [], automatic: true)
+    let again = try JSONDecoder().decode(AudioEngine.Settings.self, from: JSONEncoder().encode(settings))
+    #expect(again == settings && again.ladder.devices.count == 4)
+}
+
 @Test func withoutAutomaticSwitchingArrivalsChangeNothing() {
     var all = ladder(speakers)
     all.choose("spk")

@@ -108,6 +108,7 @@ struct OutputDevice: Equatable {
     let ladder: LadderDevice
 
     var uid: String { ladder.uid }
+    var volumeKey: String { LadderDevice.withoutPort(uid) }
 
     /// Everything that can play sound and that macOS would offer as an output, except Audialis itself.
     static func connected() -> [OutputDevice] {
